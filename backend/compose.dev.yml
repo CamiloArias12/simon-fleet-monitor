@@ -1,0 +1,106 @@
+# Development: Postgres + Redis + RabbitMQ + API + worker with hot reload (Air).
+#   docker compose -f compose.dev.yml up -d
+name: simon-fleet-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: simon-fleet-db-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "${DB_PORT}:5432"
+    volumes:
+      - pgdata-dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: simon-fleet-redis-dev
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports:
+      - "${REDIS_PORT}:6379"
+    volumes:
+      - redisdata-dev:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: simon-fleet-rabbitmq-dev
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "${RABBITMQ_PORT}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT}:15672"
+    volumes:
+      - rabbitdata-dev:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  simon-fleet-api-dev:
+    container_name: simon-fleet-api-dev
+    image: cosmtrek/air:latest
+    working_dir: /app
+    command: ["-c", "./config/.air.toml"]
+    env_file: .env
+    environment:
+      GOTOOLCHAIN: auto
+      DB_HOST: postgres
+      REDIS_HOST: redis # service name inside the compose network
+      RABBITMQ_HOST: rabbitmq
+    volumes:
+      - .:/app
+    ports:
+      - "${API_HOST_PORT}:${APP_PORT}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  simon-fleet-worker-dev:
+    container_name: simon-fleet-worker-dev
+    image: cosmtrek/air:latest
+    working_dir: /app
+    command: ["-c", "./config/.air.worker.toml"]
+    env_file: .env
+    environment:
+      GOTOOLCHAIN: auto
+      DB_HOST: postgres
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+    volumes:
+      - .:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  rabbitdata-dev:
+  redisdata-dev:
+  pgdata-dev:

@@ -1,0 +1,11 @@
+bin
+tmp/
+logs/
+.idea
+.env
+.env.local
+app.log
+coverage*.out
+device-keys.json
+firebase-service-account.json
+*.p8

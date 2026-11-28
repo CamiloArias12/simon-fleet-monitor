@@ -1,0 +1,14 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+bin = "./tmp/main"
+cmd = "go build -o ./tmp/main ./cmd/api/main.go"
+delay = 1000
+exclude_dir = ["tmp", "vendor", "tests"]
+include_ext = ["go", "mod", "sum"]
+exclude_unchanged = true
+send_interrupt = true
+kill_delay = 2000
+stop_on_error = true
+poll = true

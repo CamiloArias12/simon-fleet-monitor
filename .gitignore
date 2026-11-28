@@ -1,0 +1,22 @@
+.DS_Store
+
+# Test statement (company document, kept local)
+docs/prueba-tecnica.pdf
+
+# Firebase / Apple credentials (public repo)
+frontend/mobile/google-services.json
+frontend/mobile/GoogleService-Info.plist
+*.p8
+firebase-service-account.json
+
+# JavaScript
+node_modules/
+.pnpm-store/
+.next/
+dist/
+*.tsbuildinfo
+.expo/
+
+# Frontend env files
+frontend/web/.env
+frontend/mobile/.env
