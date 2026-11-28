@@ -1,0 +1,16 @@
+{
+  "name": "simon-fleet-frontend",
+  "private": true,
+  "packageManager": "pnpm@11.1.3",
+  "scripts": {
+    "dev:web": "pnpm --filter @simon/web dev",
+    "dev:mobile": "pnpm --filter @simon/mobile dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  }
+}

@@ -1,0 +1,14 @@
+# React Native (Expo) expects a flat node_modules.
+nodeLinker: hoisted
+
+packages:
+  - 'shared'
+  - 'web'
+  - 'mobile'
+
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  # Pulled in by @react-native-firebase; their install scripts are not needed on Android.
+  '@firebase/util': false
+  protobufjs: false
