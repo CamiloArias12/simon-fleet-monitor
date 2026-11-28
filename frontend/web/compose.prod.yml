@@ -1,0 +1,20 @@
+# Production-like: compiled standalone Next.js image.
+#   ./run.sh prod   (from web/)
+name: simon-fleet-web-prod
+
+services:
+  simon-fleet-web:
+    container_name: simon-fleet-web
+    build:
+      context: .. # frontend/: the pnpm workspace, so @simon/shared is available
+      dockerfile: web/Dockerfile
+      args:
+        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}
+        NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: ${NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID}
+    environment:
+      API_URL: ${API_URL} # read at runtime by the Next.js server (pages, actions, /api/events)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    ports:
+      - "${WEB_HOST_PORT}:3000"
