@@ -1,6 +1,6 @@
 // Design tokens: colors, type, spacing, radii and shadows.
 
-import { fuelLevel, type Vehicle } from '@simon/shared';
+import type { FuelLevel } from '@simon/shared';
 
 export const colors = {
   bg: '#F3F5F9',
@@ -54,8 +54,7 @@ export const toneColors: Record<Tone, { fg: string; bg: string }> = {
   danger: { fg: colors.danger, bg: colors.dangerSoft },
 };
 
-export function fuelTone(v: Vehicle): Tone {
-  const level = fuelLevel(v);
+export function fuelTone(level: FuelLevel): Tone {
   if (level === 'ok') return 'success';
   if (level === 'low') return 'warning';
   if (level === 'critical') return 'danger';

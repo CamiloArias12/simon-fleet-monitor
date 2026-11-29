@@ -2,7 +2,7 @@
 // server and cached series wins, so each range still shows without a connection.
 'use client';
 
-import { deviceSerials, formatAutonomy, formatLiters, isOnline, timeAgo, useFleetState, useFleetStore, useVehicle, type Point } from '@simon/shared';
+import { deviceSerials, formatAutonomy, formatLiters, isOnline, timeAgo, useFleetState, useFuelLevel, useFleetStore, useVehicle, type Point } from '@simon/shared';
 import { Activity, ArrowLeft, Clock, Gauge, Navigation, Thermometer, Truck } from 'lucide-react';
 import Link from 'next/link';
 import { Chip } from '@/components/ui/Chip';
@@ -20,6 +20,7 @@ type Props = { id: string; range: Range; history: HistorySnapshot | null };
 export function VehicleDetail({ id, range, history }: Props) {
   const store = useFleetStore();
   const vehicle = useVehicle(id);
+  const levelOf = useFuelLevel();
   const now = useNow();
   const key = historyCacheKey(id, range);
 
@@ -49,7 +50,7 @@ export function VehicleDetail({ id, range, history }: Props) {
   const estimate = s?.fuelEstimate;
   const liters = s?.fuel?.liters;
   const pct = liters === undefined ? undefined : (liters / vehicle.tankCapacityLiters) * 100;
-  const tone = fuelTone(vehicle);
+  const tone = fuelTone(levelOf(vehicle));
   const online = isOnline(vehicle, now);
 
   return (

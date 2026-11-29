@@ -1,7 +1,7 @@
 // Vehicle card: identity, live status, fuel gauge and key metrics.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { deviceSerials, formatAutonomy, formatLiters, isOnline, timeAgo, type Vehicle } from '@simon/shared';
+import { deviceSerials, formatAutonomy, formatLiters, isOnline, timeAgo, useFuelLevel, type Vehicle } from '@simon/shared';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
@@ -16,7 +16,8 @@ export function VehicleCard({ vehicle: v, now }: Props) {
   const fuel = s?.fuel?.liters;
   const pct = fuel === undefined ? undefined : (fuel / v.tankCapacityLiters) * 100;
   const online = isOnline(v, now);
-  const tone = fuelTone(v);
+  const levelOf = useFuelLevel();
+  const tone = fuelTone(levelOf(v));
   const estimate = s?.fuelEstimate;
   const router = useRouter();
 

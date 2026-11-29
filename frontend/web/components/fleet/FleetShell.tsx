@@ -45,7 +45,7 @@ export function FleetShell({ user, snapshot, children }: Props) {
   }, [sound]);
 
   return (
-    <FleetProvider store={store} sync={sync}>
+    <FleetProvider store={store} sync={sync} isAdmin={user.role === 'admin'}>
       <Shell user={user} toasts={toasts} onDismiss={dismiss} onEnableNotifications={sound.unlock}>{children}</Shell>
     </FleetProvider>
   );

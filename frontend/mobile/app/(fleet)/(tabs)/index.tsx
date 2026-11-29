@@ -2,7 +2,7 @@
 // on a marker tap, so marker-press is ignored there.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { fuelLevel, isOnline, useSyncStatus, useVehicles } from '@simon/shared';
+import { isOnline, useFuelLevel, useIsAdmin, useSyncStatus, useVehicles } from '@simon/shared';
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import MapView, { PROVIDER_GOOGLE } from 'react-native-maps';
@@ -20,6 +20,8 @@ const BOGOTA = { latitude: 4.65, longitude: -74.08, latitudeDelta: 0.25, longitu
 
 export default function MapScreen() {
   const vehicles = useVehicles();
+  const isAdmin = useIsAdmin();
+  const levelOf = useFuelLevel();
   const { online } = useSyncStatus();
   const now = useNow();
   const map = useRef<MapView>(null);
@@ -42,7 +44,7 @@ export default function MapScreen() {
   }
 
   const reporting = vehicles.filter((v) => isOnline(v, now)).length;
-  const lowFuel = vehicles.filter((v) => ['low', 'critical'].includes(fuelLevel(v))).length;
+  const lowFuel = isAdmin ? vehicles.filter((v) => ['low', 'critical'].includes(levelOf(v))).length : 0;
   const recenter = () => map.current?.animateToRegion(BOGOTA, 400);
 
   return (

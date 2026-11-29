@@ -1,5 +1,5 @@
 // Semantic status colors (same tones as the mobile app).
-import { fuelLevel, type Vehicle } from '@simon/shared';
+import type { FuelLevel } from '@simon/shared';
 
 export type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
 
@@ -11,8 +11,7 @@ export const toneClasses: Record<Tone, { text: string; bg: string; bar: string }
   danger: { text: 'text-danger', bg: 'bg-danger-soft', bar: 'bg-danger' },
 };
 
-export function fuelTone(v: Vehicle): Tone {
-  const level = fuelLevel(v);
+export function fuelTone(level: FuelLevel): Tone {
   if (level === 'ok') return 'success';
   if (level === 'low') return 'warning';
   if (level === 'critical') return 'danger';

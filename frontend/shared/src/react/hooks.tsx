@@ -1,18 +1,19 @@
 // React bindings for the fleet store and sync engine; `sync` is null until the app starts on the device.
 
 import { createContext, useContext, useEffect, useEffectEvent, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { fuelLevel, type FuelLevel } from '../format';
 import { historyKey, selectPendingAlerts } from '../store/selectors';
 import type { FleetStore } from '../store/store';
 import type { FleetSync } from '../sync/sync';
-import type { HistoryQuery } from '../types/api';
+import type { HistoryQuery, Vehicle } from '../types/api';
 import type { FleetState, SyncStatus } from '../types/state';
 
-type FleetContextValue = { store: FleetStore; sync: FleetSync | null };
+type FleetContextValue = { store: FleetStore; sync: FleetSync | null; isAdmin: boolean };
 
 const FleetContext = createContext<FleetContextValue | null>(null);
 
-export function FleetProvider({ store, sync, children }: FleetContextValue & { children: ReactNode }) {
-  const value = useMemo(() => ({ store, sync }), [store, sync]);
+export function FleetProvider({ store, sync, isAdmin, children }: FleetContextValue & { children: ReactNode }) {
+  const value = useMemo(() => ({ store, sync, isAdmin }), [store, sync, isAdmin]);
   return <FleetContext.Provider value={value}>{children}</FleetContext.Provider>;
 }
 
@@ -28,6 +29,15 @@ export function useFleetStore(): FleetStore {
 
 export function useFleetSync(): FleetSync | null {
   return useFleetContext().sync;
+}
+
+export function useIsAdmin(): boolean {
+  return useFleetContext().isAdmin;
+}
+
+export function useFuelLevel(): (v: Vehicle) => FuelLevel {
+  const isAdmin = useIsAdmin();
+  return useMemo(() => (v: Vehicle) => fuelLevel(v, isAdmin), [isAdmin]);
 }
 
 export function useFleetState(): FleetState {

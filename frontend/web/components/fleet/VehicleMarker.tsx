@@ -1,6 +1,6 @@
 // Map marker: a car (brand/car.svg) colored by fuel level that glides to each new GPS point over one reporting
 // interval (big jumps, like a resync, snap) and rotates the short way (359° → 1° is +2°) for the CSS transition.
-import { fuelLevel, type Vehicle } from '@simon/shared';
+import { useFuelLevel, type Vehicle } from '@simon/shared';
 import { AdvancedMarker } from '@vis.gl/react-google-maps';
 import { useEffect, useRef, useState } from 'react';
 
@@ -10,6 +10,7 @@ export function VehicleMarker({ vehicle, selected, onSelect }: Props) {
   const gps = vehicle.state?.gps;
   const rotation = useShortestRotation(gps?.headingDeg ?? 0);
   const position = useGlidePosition(gps?.latitude ?? 0, gps?.longitude ?? 0);
+  const levelOf = useFuelLevel();
   if (!gps) return null;
   const size = selected ? 'h-14' : 'h-11';
 
@@ -18,7 +19,7 @@ export function VehicleMarker({ vehicle, selected, onSelect }: Props) {
       title={vehicle.name} zIndex={selected ? 10 : 1} anchorLeft="-50%" anchorTop="-50%">
       <div className="flex flex-col items-center">
         {/* eslint-disable-next-line @next/next/no-img-element -- static SVG inside a Google Maps marker, not page content */}
-        <img src={`/markers/car-${fuelLevel(vehicle)}.svg`} alt="" draggable={false}
+        <img src={`/markers/car-${levelOf(vehicle)}.svg`} alt="" draggable={false}
           className={`${size} w-auto transition-transform duration-500 ${selected ? 'drop-shadow-lg' : 'drop-shadow'}`}
           style={{ transform: `rotate(${rotation}deg)` }} />
         <span className={`mt-1 rounded px-1.5 text-xs font-medium shadow-sm ${selected ? 'bg-ink text-white' : 'bg-white/90'}`}>

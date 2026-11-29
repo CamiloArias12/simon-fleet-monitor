@@ -1,5 +1,5 @@
 // One vehicle in the list: identity, status, fuel and key metrics; click to find it on the map.
-import { deviceSerials, formatAutonomy, formatLiters, isOnline, timeAgo, type Vehicle } from '@simon/shared';
+import { deviceSerials, formatAutonomy, formatLiters, isOnline, timeAgo, useFuelLevel, type Vehicle } from '@simon/shared';
 import { ChevronRight, Clock, Gauge, Thermometer, Truck, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { Chip } from '@/components/ui/Chip';
@@ -12,7 +12,8 @@ export function VehicleCard({ vehicle: v, selected, onSelect, now }: Props) {
   const s = v.state;
   const fuel = s?.fuel?.liters;
   const pct = fuel === undefined ? undefined : (fuel / v.tankCapacityLiters) * 100;
-  const tone = fuelTone(v);
+  const levelOf = useFuelLevel();
+  const tone = fuelTone(levelOf(v));
   const online = isOnline(v, now);
   const estimate = s?.fuelEstimate;
 

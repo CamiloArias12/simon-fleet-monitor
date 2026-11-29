@@ -1,7 +1,7 @@
 // Fleet totals: vehicles, online and low on fuel.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { fuelLevel, isOnline, type Vehicle } from '@simon/shared';
+import { isOnline, useFuelLevel, useIsAdmin, type Vehicle } from '@simon/shared';
 import { View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { colors, radius, shadow, space, toneColors, type Tone } from '@/lib/theme';
@@ -10,13 +10,15 @@ type Props = { vehicles: Vehicle[]; now: number };
 
 export function FleetSummary({ vehicles, now }: Props) {
   const online = vehicles.filter((v) => isOnline(v, now)).length;
-  const lowFuel = vehicles.filter((v) => fuelLevel(v) === 'low' || fuelLevel(v) === 'critical').length;
+  const isAdmin = useIsAdmin();
+  const levelOf = useFuelLevel();
+  const lowFuel = vehicles.filter((v) => levelOf(v) === 'low' || levelOf(v) === 'critical').length;
 
   return (
     <View style={{ flexDirection: 'row', gap: space.sm }}>
       <Metric icon="car-sport" label="Vehículos" value={vehicles.length} tone="primary" />
       <Metric icon="radio" label="En línea" value={online} tone="success" />
-      <Metric icon="water" label="Comb. bajo" value={lowFuel} tone={lowFuel > 0 ? 'danger' : 'neutral'} />
+      {isAdmin && <Metric icon="water" label="Comb. bajo" value={lowFuel} tone={lowFuel > 0 ? 'danger' : 'neutral'} />}
     </View>
   );
 }

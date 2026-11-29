@@ -55,7 +55,7 @@ function FleetArea({ session, api }: { session: Session; api: ApiClient }) {
   }, [api, session.user.id, openAlerts]);
 
   return (
-    <FleetProvider store={store} sync={sync}>
+    <FleetProvider store={store} sync={sync} isAdmin={session.user.role === 'admin'}>
       <StatusBar style="dark" />
       <View style={{ flex: 1 }}>
         <Stack screenOptions={{

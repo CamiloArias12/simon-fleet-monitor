@@ -1,16 +1,18 @@
 // Fleet at a glance: vehicles, how many are reporting and how many are low on fuel.
-import { fuelLevel, isOnline, type Vehicle } from '@simon/shared';
+import { isOnline, useFuelLevel, useIsAdmin, type Vehicle } from '@simon/shared';
 import { Fuel, Radio, Truck, type LucideIcon } from 'lucide-react';
 import { toneClasses, type Tone } from '@/components/ui/tone';
 
 export function FleetSummary({ vehicles, now }: { vehicles: Vehicle[]; now: number }) {
   const online = vehicles.filter((v) => isOnline(v, now)).length;
-  const low = vehicles.filter((v) => fuelLevel(v) === 'low' || fuelLevel(v) === 'critical').length;
+  const isAdmin = useIsAdmin();
+  const levelOf = useFuelLevel();
+  const low = vehicles.filter((v) => levelOf(v) === 'low' || levelOf(v) === 'critical').length;
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className={`grid gap-2 ${isAdmin ? 'grid-cols-3' : 'grid-cols-2'}`}>
       <Metric icon={Truck} label="Vehículos" value={vehicles.length} tone="primary" />
       <Metric icon={Radio} label="En línea" value={online} tone="success" />
-      <Metric icon={Fuel} label="Comb. bajo" value={low} tone={low > 0 ? 'danger' : 'neutral'} />
+      {isAdmin && <Metric icon={Fuel} label="Comb. bajo" value={low} tone={low > 0 ? 'danger' : 'neutral'} />}
     </div>
   );
 }

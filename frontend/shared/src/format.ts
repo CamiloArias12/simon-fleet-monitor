@@ -24,7 +24,8 @@ export function timeAgo(iso: string, now: number = Date.now()): string {
 
 export type FuelLevel = 'ok' | 'low' | 'critical' | 'unknown';
 
-export function fuelLevel(v: Vehicle): FuelLevel {
+export function fuelLevel(v: Vehicle, showLevel = true): FuelLevel {
+  if (!showLevel) return 'unknown';
   const autonomy = v.state?.fuelEstimate?.autonomyMinutes;
   if (v.state?.fuelEstimate?.confident && autonomy !== undefined) {
     if (autonomy < 15) return 'critical';

@@ -2,7 +2,7 @@
 // new architecture and icon only takes bundled images (not Metro's in dev), so the car is a child Image rotated by
 // style inside a square as wide as its diagonal, so no angle gets clipped.
 
-import { fuelLevel, type FuelLevel, type Vehicle } from '@simon/shared';
+import { useFuelLevel, type FuelLevel, type Vehicle } from '@simon/shared';
 import { Image, Platform, View } from 'react-native';
 import { Marker } from 'react-native-maps';
 
@@ -21,7 +21,8 @@ const boxSide = ({ width, height }: { width: number; height: number }) => Math.c
 export function VehicleMarker({ vehicle: v, selected, onSelect }: Props) {
   const gps = v.state?.gps;
   if (!gps) return null;
-  const car = CARS[fuelLevel(v)];
+  const levelOf = useFuelLevel();
+  const car = CARS[levelOf(v)];
   const source = selected ? car.selected : car.normal;
   const heading = gps.headingDeg ?? 0;
   const common = {

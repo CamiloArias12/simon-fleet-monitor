@@ -1,7 +1,7 @@
 // Vehicle detail with speed/fuel history. The cache key is per range so the offline copy is found.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { deviceSerials, formatAutonomy, formatLiters, isOnline, timeAgo, useHistory, useVehicle, type Point } from '@simon/shared';
+import { deviceSerials, formatAutonomy, formatLiters, isOnline, timeAgo, useFuelLevel, useHistory, useVehicle, type Point } from '@simon/shared';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -23,6 +23,7 @@ const queryFor = (range: Range): Query => ({ range, from: new Date(Date.now() - 
 export default function VehicleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const vehicle = useVehicle(id);
+  const levelOf = useFuelLevel();
   const now = useNow();
   const [query, setQuery] = useState<Query>(() => queryFor('1h'));
 
@@ -44,7 +45,7 @@ export default function VehicleScreen() {
   const estimate = s?.fuelEstimate;
   const liters = s?.fuel?.liters;
   const pct = liters === undefined ? undefined : (liters / vehicle.tankCapacityLiters) * 100;
-  const tone = fuelTone(vehicle);
+  const tone = fuelTone(levelOf(vehicle));
   const online = isOnline(vehicle, now);
 
   return (
