@@ -63,6 +63,10 @@ export function createFleetSync(opts: FleetSyncOptions) {
     await refresh();
   }
 
+  function inBackground(task: () => Promise<void>): void {
+    task().catch(() => {});
+  }
+
   return {
     store,
     refresh,
@@ -76,7 +80,7 @@ export function createFleetSync(opts: FleetSyncOptions) {
       cleanups.push(
         network.subscribe((online) => {
           setStatus({ online });
-          if (online) void resync();
+          if (online) inBackground(resync);
         }),
         outbox.subscribe(() => setStatus({ pending: outbox.size() })),
       );
@@ -85,10 +89,10 @@ export function createFleetSync(opts: FleetSyncOptions) {
           setStatus({ socket });
           if (socket !== 'open' || everOpen) return;
           everOpen = true;
-          if (isStale()) void resync();
-          else if (outbox.size() > 0) void flush();
+          if (isStale()) inBackground(resync);
+          else if (outbox.size() > 0) inBackground(flush);
         },
-        onReconnect: () => void resync(),
+        onReconnect: () => inBackground(resync),
         onEvent: (event) => {
           const previous = event.type === 'alert.updated'
             ? store.getState().alerts.find((a) => a.id === event.data.id)
@@ -99,7 +103,7 @@ export function createFleetSync(opts: FleetSyncOptions) {
           }
         },
       });
-      void (opts.refreshOnStart === false ? flush() : resync());
+      inBackground(opts.refreshOnStart === false ? flush : resync);
     },
 
     stop(): void {
