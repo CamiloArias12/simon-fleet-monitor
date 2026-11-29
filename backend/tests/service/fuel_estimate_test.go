@@ -1,4 +1,4 @@
-// Tests for the fuel autonomy regression, with deterministic noise, refuels and gaps between trips.
+// Tests for the fuel autonomy estimate, with deterministic noise, refuels and gaps between trips.
 
 package service
 
@@ -59,8 +59,34 @@ func TestEstimateIgnoresDataBeforeRefuel(t *testing.T) {
 
 	require.NotNil(t, est.RefueledAt)
 	assert.Equal(t, t0.Add(11*time.Minute), *est.RefueledAt)
-	assert.InDelta(t, 12, est.ConsumptionLph, 0.01, "slope only from post-refuel samples")
+	assert.InDelta(t, 12, est.ConsumptionLph, 0.01, "consumption only from post-refuel samples")
 	assert.InDelta(t, 48, est.CurrentLiters, 0.01)
+}
+
+func TestEstimateDetectsGradualRefuel(t *testing.T) {
+	var s []dto.FuelSample
+	at, liters := t0, 20.0
+	add := func(step time.Duration, delta float64) {
+		at, liters = at.Add(step), liters+delta
+		s = append(s, dto.FuelSample{At: at, Liters: liters})
+	}
+	for range 300 {
+		add(2*time.Second, -12.0/1800)
+	}
+	for range 30 {
+		add(2*time.Second, 1.2)
+	}
+	refueledTop := liters
+	for range 300 {
+		add(2*time.Second, -12.0/1800)
+	}
+
+	est := service.EstimateFuel(s)
+
+	require.NotNil(t, est.RefueledAt, "a refuel arriving in small steps every 2 s is still a refuel")
+	require.True(t, est.Confident)
+	assert.InDelta(t, 12, est.ConsumptionLph, 0.5, "consumption only from after the refuel")
+	assert.InDelta(t, refueledTop-2, est.CurrentLiters, 0.5)
 }
 
 func TestEstimateNotConfidentWithLittleData(t *testing.T) {

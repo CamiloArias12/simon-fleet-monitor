@@ -1,5 +1,6 @@
-// Fuel consumption and autonomy (pure): least-squares trend of liters over time, because the sensor is
-// noisy. Only samples since the last refuel or data gap count. See DESIGN.md "Alertas predictivas de combustible".
+// Fuel consumption and autonomy (pure): the average of the first quarter of samples against the average of the last
+// quarter, so sensor noise cancels out. Only samples since the last refuel (a rise over the segment's lowest level,
+// whatever the sample rate) or data gap count (DESIGN.md §6).
 
 package service
 
@@ -28,8 +29,10 @@ func EstimateFuel(samples []dto.FuelSample) dto.FuelEstimate {
 	sort.Slice(s, func(i, j int) bool { return s[i].At.Before(s[j].At) })
 
 	var refueledAt *time.Time
+	lowest := s[0].Liters
 	for i := 1; i < len(s); i++ {
-		refuel := s[i].Liters-s[i-1].Liters > refuelJumpLiters
+		lowest = min(lowest, s[i].Liters)
+		refuel := s[i].Liters-lowest > refuelJumpLiters
 		gap := s[i].At.Sub(s[i-1].At) > maxSampleGap
 		if !refuel && !gap {
 			continue
@@ -39,6 +42,7 @@ func EstimateFuel(samples []dto.FuelSample) dto.FuelEstimate {
 			refueledAt = &at
 		}
 		s = s[i:]
+		lowest = s[0].Liters
 		i = 0
 	}
 
@@ -48,10 +52,16 @@ func EstimateFuel(samples []dto.FuelSample) dto.FuelEstimate {
 		return est
 	}
 
-	slope, intercept := linearRegression(s)
+	quarter := max(1, len(s)/4)
+	startAt, startLiters := average(s[:quarter])
+	endAt, endLiters := average(s[len(s)-quarter:])
+	hours := endAt.Sub(startAt).Hours()
+
 	est.Confident = true
-	est.CurrentLiters = max(0, intercept+slope*last.At.Sub(s[0].At).Hours())
-	est.ConsumptionLph = max(0, -slope)
+	if hours > 0 {
+		est.ConsumptionLph = max(0, (startLiters-endLiters)/hours)
+	}
+	est.CurrentLiters = max(0, endLiters-est.ConsumptionLph*last.At.Sub(endAt).Hours())
 
 	if est.ConsumptionLph >= minConsumptionLph {
 		autonomy := est.CurrentLiters / est.ConsumptionLph * 60
@@ -60,21 +70,12 @@ func EstimateFuel(samples []dto.FuelSample) dto.FuelEstimate {
 	return est
 }
 
-func linearRegression(s []dto.FuelSample) (slope, intercept float64) {
-	n := float64(len(s))
-	var sumX, sumY, sumXY, sumXX float64
+func average(s []dto.FuelSample) (at time.Time, liters float64) {
+	var offset time.Duration
 	for _, p := range s {
-		x := p.At.Sub(s[0].At).Hours()
-		sumX += x
-		sumY += p.Liters
-		sumXY += x * p.Liters
-		sumXX += x * x
+		offset += p.At.Sub(s[0].At)
+		liters += p.Liters
 	}
-	denom := n*sumXX - sumX*sumX
-	if denom == 0 {
-		return 0, sumY / n
-	}
-	slope = (n*sumXY - sumX*sumY) / denom
-	intercept = (sumY - slope*sumX) / n
-	return slope, intercept
+	n := len(s)
+	return s[0].At.Add(offset / time.Duration(n)), liters / float64(n)
 }
