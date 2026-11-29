@@ -44,7 +44,7 @@ type Vehicle struct {
 	Name               string    `gorm:"type:varchar(80);not null"`
 	Plate              string    `gorm:"type:varchar(10);not null;uniqueIndex:uq_vehicles_plate"`
 	TankCapacityLiters float64   `gorm:"type:double precision;not null;check:chk_vehicles_tank_capacity,tank_capacity_liters > 0"`
-	Devices            []Device  `gorm:"foreignKey:VehicleID"`
+	Devices            []Device  `gorm:"foreignKey:VehicleID;constraint:OnDelete:SET NULL"`
 	CreatedAt          time.Time `gorm:"type:timestamptz;not null"`
 	UpdatedAt          time.Time `gorm:"type:timestamptz;not null"`
 }
@@ -62,9 +62,9 @@ const (
 )
 
 type Device struct {
-	ID               uuid.UUID    `gorm:"type:uuid;primaryKey"`
-	VehicleID        *uuid.UUID   `gorm:"type:uuid;index:idx_devices_vehicle"`
-	Vehicle          *Vehicle     `gorm:"constraint:OnDelete:SET NULL"`
+	ID               uuid.UUID  `gorm:"type:uuid;primaryKey"`
+	VehicleID        *uuid.UUID `gorm:"type:uuid;index:idx_devices_vehicle"`
+	Vehicle          *Vehicle
 	Serial           string       `gorm:"type:varchar(32);not null;uniqueIndex:uq_devices_serial"`
 	APIKeyHash       *string      `gorm:"type:char(64);uniqueIndex:uq_devices_api_key_hash"`
 	Status           DeviceStatus `gorm:"type:varchar(10);not null;default:'active';check:chk_devices_status,status IN ('active','inactive')"`
