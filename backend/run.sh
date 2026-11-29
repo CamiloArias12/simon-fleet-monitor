@@ -1,22 +1,18 @@
 #!/bin/bash
-# Usage: ./run.sh {dev|prod|stop|logs|restart|attach|migrate|reset} [dev|prod]
+# Usage: ./run.sh {dev|stop|logs|restart|attach|migrate|reset}
 cd "$(dirname "$0")"
 
-command=$1
-env=${2:-dev}
+compose="docker compose -f compose.dev.yml"
 
-case "$command" in
-dev)     docker compose -f compose.dev.yml up -d ;;
-prod)    docker compose -f compose.prod.yml up -d --build ;;
-stop)    docker compose -f compose.$env.yml down ;;
-logs)    docker compose -f compose.$env.yml logs -f ;;
-restart) docker compose -f compose.$env.yml restart ;;
-attach)
-    service=$([ "$env" = "prod" ] && echo simon-fleet-api || echo simon-fleet-api-dev)
-    docker compose -f compose.$env.yml exec "$service" sh ;;
+case "$1" in
+dev)     $compose up -d ;;
+stop)    $compose down ;;
+logs)    $compose logs -f ;;
+restart) $compose restart ;;
+attach)  $compose exec simon-fleet-api-dev sh ;;
 migrate) go run ./cmd/db --migrations --seed ;;
-reset)   docker compose -f compose.$env.yml down -v ;;
+reset)   $compose down -v ;;
 *)
-    echo "Usage: $0 {dev|prod|stop|logs|restart|attach|migrate|reset} [dev|prod]"
+    echo "Usage: $0 {dev|stop|logs|restart|attach|migrate|reset}"
     exit 1 ;;
 esac

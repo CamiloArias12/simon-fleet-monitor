@@ -65,7 +65,7 @@ services:
     environment:
       GOTOOLCHAIN: auto
       DB_HOST: postgres
-      REDIS_HOST: redis # service name inside the compose network
+      REDIS_HOST: redis
       RABBITMQ_HOST: rabbitmq
     volumes:
       - .:/app
