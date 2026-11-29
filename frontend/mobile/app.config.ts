@@ -47,7 +47,8 @@ const config: ExpoConfig = {
     }],
     ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 120, backgroundColor: '#1D4ED8' }],
     ['expo-notifications', { icon: './assets/notification-icon.png', color: '#2563EB' }],
-    ...(push.android || push.ios ? ['@react-native-firebase/app', '@react-native-firebase/messaging'] : []),
+    ...(push.android || push.ios ? ['@react-native-firebase/app'] : []),
+    '@react-native-firebase/messaging',
   ],
   extra: {
     googleMaps: { android: googleMapsKey.android !== '', ios: googleMapsKey.ios !== '' },
