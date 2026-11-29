@@ -45,11 +45,6 @@ func (m *Middleware) DeviceAuth(c *fiber.Ctx) error {
 
 func ByIP(c *fiber.Ctx) string { return c.IP() }
 
-func ByDevice(c *fiber.Ctx) string {
-	d, _ := handler.DeviceFrom(c)
-	return d.ID.String()
-}
-
 func (m *Middleware) WebSocketJWT(c *fiber.Ctx) error {
 	if !websocket.IsWebSocketUpgrade(c) {
 		return fiber.ErrUpgradeRequired

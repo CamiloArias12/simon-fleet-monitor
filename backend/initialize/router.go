@@ -24,11 +24,6 @@ const (
 	loginWindow   = 15 * time.Minute
 )
 
-const (
-	deviceRequests = 60
-	deviceWindow   = time.Minute
-)
-
 func NewApp(resources Resources) *fiber.App {
 	app := fiber.New(fiber.Config{
 		ProxyHeader: fiber.HeaderXForwardedFor,
@@ -80,7 +75,7 @@ func NewApp(resources Resources) *fiber.App {
 		resources.Hub.Serve(conn, claims.Role)
 	}))
 
-	app.Post("/telemetry", mw.DeviceAuth, mw.RateLimit("vehicle", deviceRequests, deviceWindow, ByDevice), resources.TelemetryHandler.Ingest)
+	app.Post("/telemetry", mw.DeviceAuth, resources.TelemetryHandler.Ingest)
 
 	return app
 }

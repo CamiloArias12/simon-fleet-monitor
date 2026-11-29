@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"simon-fleet-api/initialize"
 	"simon-fleet-api/pkg/dto"
@@ -36,7 +35,7 @@ func newTelemetryApp(t *testing.T, svc handler.TelemetryService, limiter initial
 	h := handler.NewTelemetryHandler(svc)
 
 	app := fiber.New()
-	app.Post("/telemetry", mw.DeviceAuth, mw.RateLimit("device", 60, time.Minute, initialize.ByDevice), h.Ingest)
+	app.Post("/telemetry", mw.DeviceAuth, h.Ingest)
 	return app
 }
 
@@ -113,15 +112,4 @@ func TestTelemetryQueueUnavailable(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusServiceUnavailable, res.StatusCode)
 	assert.Equal(t, "5", res.Header.Get("Retry-After"))
-}
-
-func TestTelemetryRateLimitedPerVehicle(t *testing.T) {
-	limiter := &mocks.RateLimiter{}
-	limiter.On("Allow", mock.Anything, "rl:device:"+testDevice.ID.String(), 60, time.Minute).Return(false, 30*time.Second, nil)
-	app := newTelemetryApp(t, &mocks.TelemetryService{}, limiter)
-
-	status, _ := do(t, app, telemetryRequest(validKey, oneReading))
-
-	assert.Equal(t, http.StatusTooManyRequests, status)
-	limiter.AssertExpectations(t)
 }
