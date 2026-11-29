@@ -1,6 +1,6 @@
 // Demo fleet simulator: drives vehicles along real Bogotá roads and posts their readings with each device's key.
 //
-//	go run ./cmd/simulator [-api http://localhost:8080] [-keys device-keys.json] [-interval 2s] [-speedup 1]
+//	go run ./cmd/simulator [-api http://localhost:8080] [-keys device-keys.json] [-interval 2s] [-speedup 1] [-timescale 8]
 
 package main
 
@@ -24,6 +24,7 @@ func main() {
 	keysFile := flag.String("keys", database.DeviceKeysFile, "device keys file written by the seeder")
 	interval := flag.Duration("interval", 2*time.Second, "GPS reporting interval")
 	speedup := flag.Float64("speedup", 1, "fuel consumption multiplier, to cycle alerts and refuels sooner")
+	timescale := flag.Float64("timescale", 8, "how many times faster vehicles advance on the map than their reported speed")
 	flag.Parse()
 
 	keys, err := loadKeys(*keysFile)
@@ -35,11 +36,11 @@ func main() {
 	defer stop()
 
 	routes := loadRoutes()
-	log.Printf("simulating %d vehicles against %s (GPS every %s, speedup x%.0f)", len(keys), *api, *interval, *speedup)
+	log.Printf("simulating %d vehicles against %s (GPS every %s, speedup x%.0f, map x%.0f)", len(keys), *api, *interval, *speedup, *timescale)
 	var wg sync.WaitGroup
 	for i, key := range keys {
 		sc := scenarios[i%len(scenarios)]
-		v := newVehicle(key, sc, key.TankCapacityLiters, routes[i%len(routes)], *speedup, uint64(i+1))
+		v := newVehicle(key, sc, key.TankCapacityLiters, routes[i%len(routes)], *speedup, *timescale, uint64(i+1))
 		wg.Add(1)
 		go func() {
 			defer wg.Done()

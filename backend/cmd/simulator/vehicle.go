@@ -1,5 +1,6 @@
 // Vehicle physics for the simulator. Constant units are in their names (Kmh, KmhPerS, LitersPerS, Km);
 // limits follow Bogotá (50 km/h city, 60 on corridors, which OSRM rates at 70+ free-flow).
+// timescale only fast-forwards the position on the map: speed, fuel and time stay real so alerts keep their pace.
 
 package main
 
@@ -22,7 +23,7 @@ const (
 	brakeKmhPerS     = 9.0
 	turnSpeedKmh     = 22
 	turnLookaheadKm  = 0.08
-	stopsPerKm       = 0.8
+	stopsPerKm       = 0.5
 	refuelLitersPerS = 0.6
 	refuelStopTime   = 90 * time.Second
 	minBurnSample    = 3 * time.Minute
@@ -30,12 +31,13 @@ const (
 )
 
 type vehicle struct {
-	key      database.DeviceKey
-	scenario scenario
-	tank     float64
-	route    *route
-	speedup  float64
-	rng      *rand.Rand
+	key       database.DeviceKey
+	scenario  scenario
+	tank      float64
+	route     *route
+	speedup   float64
+	timescale float64
+	rng       *rand.Rand
 
 	distance  float64
 	speedKmh  float64
@@ -52,10 +54,10 @@ type vehicle struct {
 	burnSince   time.Time
 }
 
-func newVehicle(key database.DeviceKey, sc scenario, tank float64, r *route, speedup float64, seed uint64) *vehicle {
+func newVehicle(key database.DeviceKey, sc scenario, tank float64, r *route, speedup, timescale float64, seed uint64) *vehicle {
 	rng := rand.New(rand.NewPCG(seed, seed*7+1))
 	return &vehicle{
-		key: key, scenario: sc, tank: tank, route: r, speedup: speedup, rng: rng,
+		key: key, scenario: sc, tank: tank, route: r, speedup: speedup, timescale: timescale, rng: rng,
 		distance: rng.Float64() * r.length(),
 		liters:   sc.startLiters, celsius: 45, accuracyM: 5,
 	}
@@ -71,7 +73,7 @@ func (v *vehicle) tick(now time.Time, dt time.Duration) dto.ReadingInput {
 	before := v.speedKmh
 	v.speedKmh = v.nextSpeed(now, secs)
 	km := (before + v.speedKmh) / 2 / 3600 * secs
-	v.distance += km
+	v.distance += km * v.timescale
 	pos, heading := v.route.at(v.distance)
 
 	burn := km * v.scenario.litersPer100Km / 100
@@ -105,10 +107,10 @@ func (v *vehicle) nextSpeed(now time.Time, secs float64) float64 {
 	switch {
 	case v.refueling, now.Before(v.stopUntil):
 		target = 0
-	case v.route.sharpTurnAhead(v.distance, turnLookaheadKm):
+	case v.route.sharpTurnAhead(v.distance, turnLookaheadKm*v.timescale):
 		target = min(target, turnSpeedKmh)
 	case v.speedKmh > 15 && v.rng.Float64() < stopsPerKm*v.speedKmh/3600*secs:
-		v.stopUntil = now.Add(time.Duration(20+v.rng.IntN(40)) * time.Second)
+		v.stopUntil = now.Add(time.Duration(8+v.rng.IntN(12)) * time.Second)
 		target = 0
 	}
 
