@@ -1,5 +1,5 @@
-// Hub fans out Redis events to this instance's WebSocket clients, filtered by role.
-// A client with a full buffer is dropped instead of slowing everyone; it resyncs over REST.
+// Hub fans out Redis events to this instance's WebSocket clients, filtered by role. A client with a full
+// buffer is removed before the next event (so nothing is sent on its closed channel) and resyncs over REST.
 
 package realtime
 
@@ -59,8 +59,8 @@ func (h *Hub) Run(ctx context.Context) {
 }
 
 func (h *Hub) broadcast(p RolePayloads) {
+	var slow []*client
 	h.mu.RLock()
-	defer h.mu.RUnlock()
 	for c := range h.clients {
 		msg := p.For(c.role)
 		if msg == nil {
@@ -69,8 +69,13 @@ func (h *Hub) broadcast(p RolePayloads) {
 		select {
 		case c.send <- msg:
 		default:
-			c.close()
+			slow = append(slow, c)
 		}
+	}
+	h.mu.RUnlock()
+
+	for _, c := range slow {
+		h.remove(c)
 	}
 }
 
