@@ -48,6 +48,9 @@ func (h *AlertHandler) Acknowledge(c *fiber.Ctx) error {
 	if errors.Is(err, service.ErrAlertNotFound) {
 		return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{Error: err.Error()})
 	}
+	if errors.Is(err, service.ErrUserNotFound) {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{Error: "user no longer exists"})
+	}
 	if err != nil {
 		return err
 	}

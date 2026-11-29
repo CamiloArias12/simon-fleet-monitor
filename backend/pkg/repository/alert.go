@@ -13,7 +13,10 @@ import (
 	"gorm.io/gorm"
 )
 
-const pgUniqueViolation = "23505"
+const (
+	pgUniqueViolation     = "23505"
+	pgForeignKeyViolation = "23503"
+)
 
 type AlertRepository struct {
 	db *gorm.DB
@@ -69,5 +72,10 @@ func (r *AlertRepository) List(ctx context.Context, statuses []database.AlertSta
 }
 
 func (r *AlertRepository) Save(ctx context.Context, alert *database.Alert) error {
-	return r.db.WithContext(ctx).Save(alert).Error
+	err := r.db.WithContext(ctx).Save(alert).Error
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == pgForeignKeyViolation {
+		return database.ErrMissingRef
+	}
+	return err
 }

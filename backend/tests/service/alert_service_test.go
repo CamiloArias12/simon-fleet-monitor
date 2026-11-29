@@ -66,6 +66,18 @@ func TestAcknowledgeOpenAlert(t *testing.T) {
 	events.AssertExpectations(t)
 }
 
+func TestAcknowledgeByDeletedUser(t *testing.T) {
+	svc, alerts, events := newAlertService()
+	alert := openAlert()
+	alerts.On("FindByID", ctx, alert.ID).Return(alert, nil)
+	alerts.On("Save", ctx, mock.Anything).Return(database.ErrMissingRef)
+
+	_, err := svc.Acknowledge(ctx, alert.ID, adminID)
+
+	assert.ErrorIs(t, err, service.ErrUserNotFound)
+	events.AssertNotCalled(t, "PublishEvent", mock.Anything, mock.Anything)
+}
+
 func TestAcknowledgeIsIdempotent(t *testing.T) {
 	svc, alerts, events := newAlertService()
 	alert := openAlert()

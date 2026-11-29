@@ -71,7 +71,11 @@ func (s *AlertService) Acknowledge(ctx context.Context, alertID, userID uuid.UUI
 	if alert.Status == database.AlertStatusOpen {
 		alert.Status = database.AlertStatusAcknowledged
 	}
-	if err := s.alerts.Save(ctx, alert); err != nil {
+	err = s.alerts.Save(ctx, alert)
+	if errors.Is(err, database.ErrMissingRef) {
+		return dto.AlertResponse{}, ErrUserNotFound
+	}
+	if err != nil {
 		return dto.AlertResponse{}, fmt.Errorf("saving alert: %w", err)
 	}
 
