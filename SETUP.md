@@ -195,8 +195,8 @@ cp .env.example .env
 |---|---|
 | `EXPO_PUBLIC_API_URL` | `http://localhost:8080` (emulador con `adb reverse`, ver abajo) o la IP del computador en un celular físico |
 | `EXPO_PUBLIC_WS_URL` | `ws://localhost:8080/ws` |
-| `GOOGLE_MAPS_ANDROID_API_KEY` | API key de Google Maps para Android (Maps SDK for Android, package `co.simon.fleet`). Se lee al compilar: después de cambiarla, `npx expo run:android`. Vacía = el mapa se reemplaza por un aviso y la pestaña Lista sigue funcionando. |
-| `GOOGLE_MAPS_IOS_API_KEY` | API key de Google Maps para iOS (Maps SDK for iOS, bundle id `co.simon.fleet`). Igual que la de Android, pero se aplica con `npx expo run:ios`. |
+| `GOOGLE_MAPS_ANDROID_API_KEY` | API key de Google Maps para Android (Maps SDK for Android, package `co.simon.fleet`). Se escribe en el proyecto nativo: después de cambiarla, `npx expo prebuild --clean && npx expo run:android`. Vacía = el mapa se reemplaza por un aviso y la pestaña Lista sigue funcionando. |
+| `GOOGLE_MAPS_IOS_API_KEY` | API key de Google Maps para iOS (Maps SDK for iOS, bundle id `co.simon.fleet`). Igual que la de Android, pero con `npx expo prebuild --clean && npx expo run:ios`. |
 **En el emulador de Android** (Android Studio o las *command line tools*, con un AVD creado):
 
 ```bash
@@ -206,7 +206,7 @@ adb reverse tcp:8081 tcp:8081           # Metro
 npx expo run:android                    # compila el development build y lo instala
 ```
 
-La primera compilación tarda unos minutos. Después basta con `npx expo start --dev-client`: los cambios de JavaScript se recargan al instante, sin recompilar.
+La primera compilación tarda unos minutos. Después basta con `npx expo start --dev-client`: los cambios de JavaScript se recargan al instante, sin recompilar. Si la app abre en la pantalla *Development servers*, escribe `http://localhost:8081` y toca **Connect**.
 
 > **Celular físico:** en el celular, `localhost` es el propio celular. Pon en `.env` la IP de tu computador en la red Wi-Fi (macOS: `ipconfig getifaddr en0`), conecta el celular a la misma red y usa `npx expo run:android --device`.
 
@@ -216,7 +216,7 @@ La primera compilación tarda unos minutos. Después basta con `npx expo start -
 
 Sin `google-services.json` la app compila y funciona igual, solo que no registra el token de push.
 
-1. Con `frontend/mobile/google-services.json` en su lugar (paso 4.1), recompila: `npx expo run:android`. El archivo se lee al compilar.
+1. Con `frontend/mobile/google-services.json` en su lugar (paso 4.1), regenera el proyecto nativo y recompila: `npx expo prebuild --clean && npx expo run:android`. Si la app ya se había compilado sin el archivo, solo `run:android` no basta: la carpeta `android/` no se regenera y la app falla con *"No Firebase App '[DEFAULT]' has been created"*.
 2. En `backend/.env` pon `FCM_ENABLED=true`, con `backend/firebase-service-account.json` en su lugar. Aplica el cambio con `./run.sh dev`, que vuelve a crear la API y el worker con el `.env` nuevo (`restart` no relee el `.env`). Los contenedores montan `backend/`, así que `./firebase-service-account.json` se encuentra igual dentro de ellos.
 3. Inicia sesión como **admin** y acepta el permiso de notificaciones (Android 13+). La app registra su token en `POST /push-tokens`; al cerrar sesión lo borra.
 4. Deja la app en segundo plano o ciérrala, con el simulador de vehículos corriendo. Al abrirse una alerta llega la notificación, y al tocarla se abre la pantalla de alertas.
