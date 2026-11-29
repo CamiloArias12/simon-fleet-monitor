@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "e2e": "playwright test"
+    "e2e": "playwright install chromium && playwright test"
   },
   "dependencies": {
     "@simon/shared": "workspace:*",
