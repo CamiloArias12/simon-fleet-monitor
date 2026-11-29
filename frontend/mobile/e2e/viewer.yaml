@@ -1,0 +1,12 @@
+# Viewer: device serials are masked by the server and the alerts tab does not exist.
+appId: co.simon.fleet
+---
+- runFlow:
+    file: subflows/login.yaml
+    env:
+      EMAIL: viewer@simon.co
+      PASSWORD: Viewer123!
+- tapOn: Flota
+- assertVisible: '.*DEV-\*{4}-[A-Z0-9]{4}.*'
+- assertNotVisible: '.*DEV-\d{4}-[A-Z0-9]{4}.*'
+- assertNotVisible: Alertas

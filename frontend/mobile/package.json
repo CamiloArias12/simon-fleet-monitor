@@ -8,7 +8,8 @@
     "ios": "expo run:ios",
     "android": "expo run:android",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2e": "bash e2e/run.sh"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

@@ -1,0 +1,29 @@
+# Admin: full device serials, and an alert acknowledged in airplane mode stays queued until the network returns.
+appId: co.simon.fleet
+---
+- runFlow:
+    file: subflows/login.yaml
+    env:
+      EMAIL: admin@simon.co
+      PASSWORD: Admin123!
+- tapOn: Flota
+- assertVisible: '.*DEV-\d{4}-[A-Z0-9]{4}.*'
+- tapOn: Alertas
+- scrollUntilVisible:
+    element:
+      id: ack-${ALERT_ID}
+    timeout: 20000
+- setAirplaneMode: enabled
+- extendedWaitUntil:
+    visible: '.*Sin conexión.*'
+    timeout: 20000
+- tapOn:
+    id: ack-${ALERT_ID}
+- assertVisible:
+    text: '.*Pendiente de envío.*'
+    childOf:
+      id: alert-${ALERT_ID}
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible: '.*Vista hace.*'
+    timeout: 45000

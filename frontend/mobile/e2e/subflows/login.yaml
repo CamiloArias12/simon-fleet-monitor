@@ -1,0 +1,43 @@
+# Clears the app, opens the dev build on Metro, closes the Expo dev menu if it pops up and logs in with EMAIL and
+# PASSWORD, accepting the notification permission that clearState resets.
+appId: co.simon.fleet
+---
+- clearState
+- openLink: exp+simon-fleet://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081&disableOnboarding=1
+- extendedWaitUntil:
+    visible: '(Iniciar sesión|Continue|Go home)'
+    timeout: 120000
+- runFlow:
+    when:
+      visible: Continue
+    commands:
+      - tapOn: Continue
+- runFlow:
+    when:
+      visible: Go home
+    commands:
+      - tapOn: Close
+- extendedWaitUntil:
+    visible:
+      id: email
+    timeout: 20000
+- tapOn:
+    id: email
+- inputText: ${EMAIL}
+- tapOn:
+    id: password
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: submit
+- extendedWaitUntil:
+    visible: '(Mapa|Allow)'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: Allow
+    commands:
+      - tapOn: Allow
+- extendedWaitUntil:
+    visible: Mapa
+    timeout: 15000
