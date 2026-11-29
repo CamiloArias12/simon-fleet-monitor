@@ -1,5 +1,5 @@
-# Development: Postgres + Redis + RabbitMQ + API + worker with hot reload (Air).
-#   docker compose -f compose.dev.yml up -d
+# Development: Postgres + Redis + RabbitMQ + API + worker with hot reload (Air), plus the vehicle simulator,
+# which waits for device-keys.json (./run.sh migrate).
 name: simon-fleet-dev
 
 services:
@@ -99,6 +99,19 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+
+  simon-fleet-simulator-dev:
+    container_name: simon-fleet-simulator-dev
+    image: cosmtrek/air:latest
+    working_dir: /app
+    entrypoint: ["sh", "-c"]
+    command: ["until [ -f device-keys.json ]; do sleep 2; done; exec go run ./cmd/simulator -api http://simon-fleet-api-dev:${APP_PORT}"]
+    environment:
+      GOTOOLCHAIN: auto
+    volumes:
+      - .:/app
+    depends_on:
+      - simon-fleet-api-dev
 
 volumes:
   rabbitdata-dev:
