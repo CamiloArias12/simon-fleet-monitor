@@ -1,4 +1,5 @@
 // Fleet use cases. Privacy is applied on the server: viewers get masked device serials and no fuel estimate.
+// Live state comes from Redis; if Redis fails or lost a vehicle, its last reading in PostgreSQL is used instead.
 
 package service
 
@@ -35,9 +36,9 @@ func (s *VehicleService) List(ctx context.Context, role security.Role) ([]dto.Ve
 	for i, v := range vehicles {
 		ids[i] = v.ID
 	}
-	states, err := s.states.GetMany(ctx, ids)
+	states, err := s.liveStates(ctx, ids)
 	if err != nil {
-		return nil, fmt.Errorf("reading live state: %w", err)
+		return nil, err
 	}
 
 	out := make([]dto.VehicleResponse, len(vehicles))
@@ -56,15 +57,40 @@ func (s *VehicleService) Get(ctx context.Context, role security.Role, id uuid.UU
 	if err != nil {
 		return dto.VehicleResponse{}, err
 	}
-	state, err := s.states.Get(ctx, id)
+	states, err := s.liveStates(ctx, []uuid.UUID{id})
 	if err != nil {
-		return dto.VehicleResponse{}, fmt.Errorf("reading live state: %w", err)
+		return dto.VehicleResponse{}, err
 	}
-	var statePtr *dto.VehicleState
-	if !state.LastSeenAt.IsZero() {
-		statePtr = &state
+	var state *dto.VehicleState
+	if st, ok := states[id]; ok {
+		state = &st
 	}
-	return toVehicleResponse(vehicle, statePtr, role), nil
+	return toVehicleResponse(vehicle, state, role), nil
+}
+
+func (s *VehicleService) liveStates(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]dto.VehicleState, error) {
+	states, cacheErr := s.states.GetMany(ctx, ids)
+	if cacheErr != nil || states == nil {
+		states = map[uuid.UUID]dto.VehicleState{}
+	}
+	var missing []uuid.UUID
+	for _, id := range ids {
+		if _, ok := states[id]; !ok {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) == 0 {
+		return states, nil
+	}
+
+	stored, err := s.history.LatestStates(ctx, missing)
+	if err != nil {
+		return nil, fmt.Errorf("reading live state: %w", errors.Join(cacheErr, err))
+	}
+	for id, st := range stored {
+		states[id] = st
+	}
+	return states, nil
 }
 
 func (s *VehicleService) History(ctx context.Context, id uuid.UUID, q dto.HistoryQuery) (dto.HistoryResponse, error) {

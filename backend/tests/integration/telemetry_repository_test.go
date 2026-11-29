@@ -1,7 +1,7 @@
 //go:build integration
 
 // TelemetryRepository against PostgreSQL: one row per reading, resent batches skipped by the unique key, and
-// history read per vehicle through its devices.
+// history and the latest state read per vehicle through its devices.
 
 package integration
 
@@ -13,6 +13,7 @@ import (
 	"simon-fleet-api/pkg/dto"
 	"simon-fleet-api/pkg/repository"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -115,4 +116,33 @@ func TestFuelHistorySince(t *testing.T) {
 	require.Len(t, samples, 2)
 	assert.Equal(t, 25.0, samples[0].Liters)
 	assert.True(t, samples[1].At.Equal(t0.Add(20*time.Minute)))
+}
+
+func TestLatestStatesTakesTheNewestReadingAcrossTheVehicleDevices(t *testing.T) {
+	reset(t)
+	truck := seedVehicle(t, "Camión 01", "KLM123")
+	van := seedVehicle(t, "Furgón 03", "QRS789")
+	idle := seedVehicle(t, "Moto 07", "XYZ12A")
+	gps := seedDevice(t, &truck.ID, "DEV-0001-AA11", "hash-1", database.DeviceStatusActive)
+	fuel := seedDevice(t, &truck.ID, "DEV-0002-BB22", "hash-2", database.DeviceStatusActive)
+	other := seedDevice(t, &van.ID, "DEV-0003-CC33", "hash-3", database.DeviceStatusActive)
+	repo := repository.NewTelemetryRepository(db)
+	_, err := repo.SaveBatch(ctx, []dto.TelemetryMessage{
+		message(gps, reading(t0, 30), reading(t0.Add(4*time.Second), 28)),
+		message(fuel, reading(t0.Add(2*time.Second), 29)),
+		message(other, reading(t0.Add(time.Second), 10)),
+	})
+	require.NoError(t, err)
+
+	states, err := repo.LatestStates(ctx, []uuid.UUID{truck.ID, idle.ID})
+
+	require.NoError(t, err)
+	require.Len(t, states, 1, "the van was not asked for and the idle vehicle never reported")
+	st := states[truck.ID]
+	assert.Equal(t, 28.0, st.Fuel.Liters, "newest reading of either device")
+	assert.True(t, st.LastSeenAt.Equal(t0.Add(4*time.Second)))
+	require.NotNil(t, st.GPS)
+	assert.Equal(t, 4.65, st.GPS.Latitude)
+	require.NotNil(t, st.Temperature)
+	assert.Nil(t, st.FuelEstimate, "the estimate is computed by the worker, not stored")
 }

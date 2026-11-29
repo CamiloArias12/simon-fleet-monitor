@@ -67,12 +67,12 @@ type VehicleCatalog interface {
 }
 
 type VehicleStateReader interface {
-	Get(ctx context.Context, id uuid.UUID) (dto.VehicleState, error)
 	GetMany(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]dto.VehicleState, error)
 }
 
 type TelemetryHistory interface {
 	History(ctx context.Context, vehicleID uuid.UUID, q dto.HistoryQuery) (dto.HistoryResponse, error)
+	LatestStates(ctx context.Context, vehicleIDs []uuid.UUID) (map[uuid.UUID]dto.VehicleState, error)
 }
 
 type AlertManager interface {

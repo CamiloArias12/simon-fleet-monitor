@@ -92,6 +92,47 @@ func (r *TelemetryRepository) FuelHistory(ctx context.Context, vehicleID uuid.UU
 	return rows, nil
 }
 
+func (r *TelemetryRepository) LatestStates(ctx context.Context, vehicleIDs []uuid.UUID) (map[uuid.UUID]dto.VehicleState, error) {
+	var rows []struct {
+		VehicleID          uuid.UUID
+		RecordedAt         time.Time
+		Latitude           float64
+		Longitude          float64
+		SpeedKmh           float64
+		HeadingDeg         *float64
+		AccuracyM          *float64
+		FuelLiters         float64
+		TemperatureCelsius float64
+	}
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT d.vehicle_id, t.recorded_at, t.latitude, t.longitude, t.speed_kmh, t.heading_deg, t.accuracy_m,
+			t.fuel_liters, t.temperature_celsius
+		FROM devices d
+		CROSS JOIN LATERAL (
+			SELECT * FROM telemetry WHERE device_id = d.id ORDER BY recorded_at DESC LIMIT 1
+		) t
+		WHERE d.vehicle_id IN ?`, vehicleIDs).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("loading latest telemetry: %w", err)
+	}
+
+	states := make(map[uuid.UUID]dto.VehicleState, len(rows))
+	for _, row := range rows {
+		if current, ok := states[row.VehicleID]; ok && !row.RecordedAt.After(current.LastSeenAt) {
+			continue
+		}
+		states[row.VehicleID] = dto.VehicleState{
+			VehicleID: row.VehicleID,
+			GPS: &dto.GPSState{GPSInput: dto.GPSInput{Latitude: row.Latitude, Longitude: row.Longitude,
+				SpeedKmh: row.SpeedKmh, HeadingDeg: row.HeadingDeg, AccuracyM: row.AccuracyM}, RecordedAt: row.RecordedAt},
+			Fuel:        &dto.FuelState{Liters: row.FuelLiters, RecordedAt: row.RecordedAt},
+			Temperature: &dto.TemperatureState{Celsius: row.TemperatureCelsius, RecordedAt: row.RecordedAt},
+			LastSeenAt:  row.RecordedAt,
+		}
+	}
+	return states, nil
+}
+
 func placeholders(rows, cols int) string {
 	row := "(" + strings.TrimSuffix(strings.Repeat("?,", cols), ",") + ")"
 	return strings.TrimSuffix(strings.Repeat(row+",", rows), ",")

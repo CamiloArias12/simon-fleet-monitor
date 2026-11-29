@@ -29,12 +29,6 @@ func (m *VehicleCatalog) FindByID(ctx context.Context, id uuid.UUID) (*database.
 // VehicleStateReader mocks service.VehicleStateReader.
 type VehicleStateReader struct{ mock.Mock }
 
-func (m *VehicleStateReader) Get(ctx context.Context, id uuid.UUID) (dto.VehicleState, error) {
-	args := m.Called(ctx, id)
-	s, _ := args.Get(0).(dto.VehicleState)
-	return s, args.Error(1)
-}
-
 func (m *VehicleStateReader) GetMany(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]dto.VehicleState, error) {
 	args := m.Called(ctx, ids)
 	s, _ := args.Get(0).(map[uuid.UUID]dto.VehicleState)
@@ -48,6 +42,12 @@ func (m *TelemetryHistory) History(ctx context.Context, id uuid.UUID, q dto.Hist
 	args := m.Called(ctx, id, q)
 	h, _ := args.Get(0).(dto.HistoryResponse)
 	return h, args.Error(1)
+}
+
+func (m *TelemetryHistory) LatestStates(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]dto.VehicleState, error) {
+	args := m.Called(ctx, ids)
+	s, _ := args.Get(0).(map[uuid.UUID]dto.VehicleState)
+	return s, args.Error(1)
 }
 
 // AlertManager mocks service.AlertManager.

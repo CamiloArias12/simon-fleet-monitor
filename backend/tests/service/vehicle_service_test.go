@@ -3,6 +3,7 @@
 package service
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -45,9 +46,10 @@ func newVehicleService() (*service.VehicleService, *mocks.VehicleCatalog, *mocks
 }
 
 func TestListVehiclesAdminSeesEverything(t *testing.T) {
-	svc, catalog, states, _ := newVehicleService()
+	svc, catalog, states, history := newVehicleService()
 	catalog.On("List", ctx).Return([]database.Vehicle{truck, idle}, nil)
 	states.On("GetMany", ctx, []uuid.UUID{truck.ID, idle.ID}).Return(map[uuid.UUID]dto.VehicleState{truck.ID: liveState()}, nil)
+	history.On("LatestStates", ctx, []uuid.UUID{idle.ID}).Return(map[uuid.UUID]dto.VehicleState{}, nil)
 
 	res, err := svc.List(ctx, security.RoleAdmin)
 
@@ -59,6 +61,50 @@ func TestListVehiclesAdminSeesEverything(t *testing.T) {
 	require.NotNil(t, res[0].State)
 	assert.NotNil(t, res[0].State.FuelEstimate)
 	assert.Nil(t, res[1].State, "a vehicle that never reported has no state")
+}
+
+func storedState(id uuid.UUID) dto.VehicleState {
+	return dto.VehicleState{VehicleID: id, Fuel: &dto.FuelState{Liters: 30, RecordedAt: t0}, LastSeenAt: t0}
+}
+
+func TestListVehiclesFallsBackToPostgresWhenRedisLostAVehicle(t *testing.T) {
+	svc, catalog, states, history := newVehicleService()
+	catalog.On("List", ctx).Return([]database.Vehicle{truck, idle}, nil)
+	states.On("GetMany", ctx, mock.Anything).Return(map[uuid.UUID]dto.VehicleState{truck.ID: liveState()}, nil)
+	history.On("LatestStates", ctx, []uuid.UUID{idle.ID}).Return(map[uuid.UUID]dto.VehicleState{idle.ID: storedState(idle.ID)}, nil)
+
+	res, err := svc.List(ctx, security.RoleAdmin)
+
+	require.NoError(t, err)
+	assert.Equal(t, 8.0, res[0].State.Fuel.Liters, "live state from Redis is kept")
+	require.NotNil(t, res[1].State)
+	assert.Equal(t, 30.0, res[1].State.Fuel.Liters, "last reading from PostgreSQL fills the gap")
+}
+
+func TestListVehiclesFallsBackToPostgresWhenRedisIsDown(t *testing.T) {
+	svc, catalog, states, history := newVehicleService()
+	catalog.On("List", ctx).Return([]database.Vehicle{truck}, nil)
+	states.On("GetMany", ctx, mock.Anything).Return(nil, errors.New("redis down"))
+	history.On("LatestStates", ctx, []uuid.UUID{truck.ID}).Return(map[uuid.UUID]dto.VehicleState{truck.ID: storedState(truck.ID)}, nil)
+
+	res, err := svc.List(ctx, security.RoleAdmin)
+
+	require.NoError(t, err)
+	require.NotNil(t, res[0].State)
+	assert.Equal(t, 30.0, res[0].State.Fuel.Liters)
+}
+
+func TestListVehiclesFailsWhenRedisAndPostgresFail(t *testing.T) {
+	svc, catalog, states, history := newVehicleService()
+	catalog.On("List", ctx).Return([]database.Vehicle{truck}, nil)
+	states.On("GetMany", ctx, mock.Anything).Return(nil, errors.New("redis down"))
+	history.On("LatestStates", ctx, mock.Anything).Return(nil, errors.New("postgres down"))
+
+	_, err := svc.List(ctx, security.RoleAdmin)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "redis down")
+	assert.Contains(t, err.Error(), "postgres down")
 }
 
 func TestListVehiclesViewerGetsMaskedData(t *testing.T) {
