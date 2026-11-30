@@ -104,3 +104,10 @@ func (m *AlertService) Acknowledge(ctx context.Context, alertID, userID uuid.UUI
 	a, _ := args.Get(0).(dto.AlertResponse)
 	return a, args.Error(1)
 }
+
+// Pinger mocks handler.Pinger.
+type Pinger struct{ mock.Mock }
+
+func (m *Pinger) Ping() error {
+	return m.Called().Error(0)
+}

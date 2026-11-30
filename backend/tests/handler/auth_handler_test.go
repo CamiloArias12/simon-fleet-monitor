@@ -208,3 +208,43 @@ func TestAdminJWT(t *testing.T) {
 	assert.Equal(t, http.StatusOK, status)
 	assert.Equal(t, "ok", body)
 }
+
+func TestWebSocketJWT(t *testing.T) {
+	signer := newSigner(t)
+	mw := initialize.NewMiddleware(signer, allowAll(), nil)
+	app := fiber.New()
+	app.Get("/ws", mw.WebSocketJWT, func(c *fiber.Ctx) error {
+		claims, ok := handler.ClaimsFrom(c)
+		require.True(t, ok)
+		return c.SendString(string(claims.Role))
+	})
+	valid, _, err := signer.Issue(uuid.NewString(), "a@simon.co", security.RoleAdmin)
+	require.NoError(t, err)
+
+	upgrade := func(token string) *http.Request {
+		req := httptest.NewRequest(http.MethodGet, "/ws?token="+token, nil)
+		req.Header.Set("Connection", "Upgrade")
+		req.Header.Set("Upgrade", "websocket")
+		return req
+	}
+
+	status, _ := do(t, app, httptest.NewRequest(http.MethodGet, "/ws?token="+valid, nil))
+	assert.Equal(t, http.StatusUpgradeRequired, status, "plain GET is not an upgrade")
+
+	status, _ = do(t, app, upgrade("not.a.jwt"))
+	assert.Equal(t, http.StatusUnauthorized, status, "bad token")
+
+	status, body := do(t, app, upgrade(valid))
+	assert.Equal(t, http.StatusOK, status)
+	assert.Equal(t, "admin", body, "claims reach the handler")
+}
+
+func TestLoginUnexpectedErrorIs500(t *testing.T) {
+	auth := &mocks.AuthService{}
+	auth.On("Login", mock.Anything, mock.Anything, mock.Anything).Return(dto.LoginResponse{}, errors.New("database unavailable"))
+	app, _ := newApp(t, auth, allowAll())
+
+	status, _ := do(t, app, loginRequest(`{"email":"a@simon.co","password":"secret123"}`))
+
+	assert.Equal(t, http.StatusInternalServerError, status)
+}

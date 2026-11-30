@@ -3,6 +3,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -149,4 +150,72 @@ func TestAcknowledgeNotFound(t *testing.T) {
 	status, _ := do(t, f.app, authed(http.MethodPost, "/alerts/"+uuid.NewString()+"/ack", tok))
 
 	assert.Equal(t, http.StatusNotFound, status)
+}
+
+func TestAlertsListPassesStatusAndLimit(t *testing.T) {
+	f := newFleetApp(t)
+	tok, _ := f.token(t, security.RoleAdmin)
+	f.alerts.On("List", mock.Anything, "open", 50).Return([]dto.AlertResponse{{Status: "open"}}, nil)
+
+	status, body := do(t, f.app, authed(http.MethodGet, "/alerts?status=open&limit=50", tok))
+
+	assert.Equal(t, http.StatusOK, status)
+	assert.Contains(t, body, `"status":"open"`)
+	f.alerts.AssertExpectations(t)
+}
+
+func TestAlertsListBadQuery(t *testing.T) {
+	f := newFleetApp(t)
+	tok, _ := f.token(t, security.RoleAdmin)
+	f.alerts.On("List", mock.Anything, "closed", 0).Return(nil, service.ErrInvalidQuery)
+
+	status, _ := do(t, f.app, authed(http.MethodGet, "/alerts?limit=ten", tok))
+	assert.Equal(t, http.StatusBadRequest, status, "non-numeric limit")
+
+	status, _ = do(t, f.app, authed(http.MethodGet, "/alerts?status=closed", tok))
+	assert.Equal(t, http.StatusBadRequest, status, "service rejects the status")
+}
+
+func TestAcknowledgeUserDeleted(t *testing.T) {
+	f := newFleetApp(t)
+	tok, _ := f.token(t, security.RoleAdmin)
+	f.alerts.On("Acknowledge", mock.Anything, mock.Anything, mock.Anything).Return(dto.AlertResponse{}, service.ErrUserNotFound)
+
+	status, _ := do(t, f.app, authed(http.MethodPost, "/alerts/"+uuid.NewString()+"/ack", tok))
+
+	assert.Equal(t, http.StatusUnauthorized, status)
+}
+
+func TestAcknowledgeRejectsTokenWithoutUserID(t *testing.T) {
+	f := newFleetApp(t)
+	tok, _, err := f.signer.Issue("not-a-uuid", "a@simon.co", security.RoleAdmin)
+	require.NoError(t, err)
+
+	status, _ := do(t, f.app, authed(http.MethodPost, "/alerts/"+uuid.NewString()+"/ack", tok))
+
+	assert.Equal(t, http.StatusUnauthorized, status)
+	f.alerts.AssertNotCalled(t, "Acknowledge", mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestUnexpectedServiceErrorsAre500(t *testing.T) {
+	f := newFleetApp(t)
+	tok, _ := f.token(t, security.RoleAdmin)
+	boom := errors.New("database unavailable")
+	id := uuid.Must(uuid.NewV7())
+	f.vehicles.On("List", mock.Anything, mock.Anything).Return(nil, boom)
+	f.vehicles.On("Get", mock.Anything, mock.Anything, id).Return(dto.VehicleResponse{}, boom)
+	f.alerts.On("List", mock.Anything, mock.Anything, mock.Anything).Return(nil, boom)
+	f.alerts.On("Acknowledge", mock.Anything, id, mock.Anything).Return(dto.AlertResponse{}, boom)
+
+	for name, req := range map[string]*http.Request{
+		"list vehicles": authed(http.MethodGet, "/vehicles", tok),
+		"get vehicle":   authed(http.MethodGet, "/vehicles/"+id.String(), tok),
+		"list alerts":   authed(http.MethodGet, "/alerts", tok),
+		"acknowledge":   authed(http.MethodPost, "/alerts/"+id.String()+"/ack", tok),
+	} {
+		t.Run(name, func(t *testing.T) {
+			status, _ := do(t, f.app, req)
+			assert.Equal(t, http.StatusInternalServerError, status)
+		})
+	}
 }
